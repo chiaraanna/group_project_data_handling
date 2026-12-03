@@ -139,8 +139,8 @@ error_ilo <- tryCatch(
 ```
 
 Without a country, our function returns data for
-`r n_distinct(ilo_all$Country_code)` countries and territories, the same number
-as in the Part 1 data `r n_distinct(df_ilo$ref_area)`, and no country code
+`r n_distinct(ilo_all$Country_code)`, countries and territories, the same number
+as in the Part 1 data (`r n_distinct(df_ilo$ref_area)`) and no country code
 appears in only one of the two. An invalid country code does not crash the
 function: it returns our own error message "`r error_ilo`".
 
@@ -150,7 +150,7 @@ function: it returns our own error message "`r error_ilo`".
 2023, using `lapply()` over the country codes.
 
 ```{r}
-countries <- c("CHE", "DEU")
+countries <- c("CHE", "USA", "DEU")
 
 ilo_own <- lapply(countries, function(x) {
   get_ilodata(country = x, year_from = 2023, year_to = 2023)
@@ -269,10 +269,10 @@ get_wbdata <- function(indicator = "NY.GDP.PCAP.KD", country = "all",
   )
 
   # Check that all expected observations were received
-if (nrow(df) != meta$total) {
-  stop("Received ", nrow(df), " of ", meta$total, " observations.",
-       call. = FALSE)
-}
+  if (nrow(df) != meta$total) {
+    stop("Received ", nrow(df), " of ", meta$total, " observations.",
+          call. = FALSE)
+  }
 
   return(df)
 }
@@ -311,8 +311,7 @@ error_wb <- tryCatch(
 Yes, the results are the same: for all three countries our function returns
 exactly the values that `WDI` returns (largest absolute difference:
 `r max(abs(comparison_wb$Difference))`), e.g. Switzerland
-`r format(round(wb_own$Value[wb_own$Country_code == "CHE"]), scientific = FALSE)` US dollars in 2023. An
-invalid indicator returns our own error message "`r error_wb`".
+`r format(round(wb_own$Value[wb_own$Country_code == "CHE"]), scientific = FALSE)` constant 2015 US dollars in 2023. An invalid indicator returns our own error message "`r error_wb`".
 
 # Cleaning, merging and analysing the data
 
@@ -406,7 +405,7 @@ cat("Date to:", max(df_wb$year))
 ```
 
 <!-- CHANGE (old line 408): the World Bank data doesn't keep no age variable, so only the unit and the time constraint are checked here in the previous code -->
-The unit (constant 2015 US dollars) and the time constraints are met, however the number of countries is too high and there is no LOG variable yet. We will address both of these issues later.
+The unit (constant 2015 US dollars) and the time constraints are met, however the number of countries is too high and there is no LOG variable yet. We address both issues below.
 
 We will now move on to the task. Our goal is to create a minimal data frame or tibble with the variables `ref_area.label` (country), `time` (year) and `obs_value` (participation rate).
 
@@ -490,7 +489,6 @@ df_ilo_labeled_full_duplicates |>
   count(sources, sort = TRUE)
 ```
 
-<!-- CHANGE (old line 491) the table shows 17 different source combinations, which together affect 477 country-years. The old data seemed to have been understood wrong as it simply described 477 redundant source combinations, which is wrong, as the table just above says "A tibble: 17 × 2", so there are 17 combinations. -->
 There are 17 different source combinations, which affect 477 country-years. There are multiple patterns, so we need to find an abstract solution that will correct all flaws at once. We will prioritize Labour Force Survey (LFS) observations and retain only one observation per country-year combination. If no LFS observations are available, we will retain the first available observation from an alternative source.
 
 ```{r}
@@ -563,7 +561,7 @@ wb_iso3c <- c(
   "TUV", "UGA", "UKR", "ARE", "GBR", "USA", "UNS", "URY", "USP", "UZB",
   "VUT", "VEN", "VNM", "VIR", "WAK", "WLF", "ESH", "YDR", "YEM",
   "SER", "YUG", "ZMB", "ZWE",
-   # CHANGE (brand new): 13 World Bank countries were missing from the list because the WITS list uses old codes, I believe this is all of them (might still be missing some):
+  # Current World Bank codes that are missing from the WITS list
   "CHI", "COD", "CUW", "IMN", "MAF", "MNE", "PSE", "ROU", "SRB", "SSD",
   "SXM", "TLS", "XKX"
 )
@@ -588,8 +586,6 @@ There are no redundancies here. Next, we count the missing values in the GDP dat
 # Count missing GDP values
 sum(is.na(df_wb_countries$NY.GDP.PCAP.KD))
 
-# CHANGE (from line 586): the fill() step was removed. Its result was overwritten two lines later by (df_wb_clean <- df_wb_countries |>select(country, iso3c, year, gdp_capita = NY.GDP.PCAP.KD)), so it had no effect.
-
 # Number and share of missing values per country
 df_wb_countries |>
   group_by(country, iso3c) |>
@@ -610,7 +606,7 @@ The missing values are spread over many countries: some territories have no GDP 
 We could fill them by interpolation, extrapolation or forward/backward filling (`fill()`), but these methods assume that GDP per capita stays constant or follows a constant trend over many years, which is hard to justify. We therefore decided to only drop the years countries didn't have GDP data (complete case analysis) and keep all other years of these countries. Dropping whole countries instead would lose much more data and bias the sample towards countries with a complete GDP series since 1960, which tend to be wealthier and more developed countries. We report the number of dropped observations below and keep this limitation in mind in our conclusions.
 
 ```{r}
-# CHANGE (old lines 632-641) before, we dropped every country with more than 30% missing values and then every country with at least one missing value. This removed way too many countries, as even countries with 1 single year would be dropped even for the years in which they have GDP data. This new code only drops the country-years without GDP data to avoid biases (complete case analysis, lecture 8).
+# This code only drops the country-years without GDP data to avoid biases (complete case analysis, lecture 8).
 df_wb_clean <- df_wb_countries |>
   filter(!is.na(NY.GDP.PCAP.KD))
 
@@ -620,11 +616,10 @@ nrow(df_wb_countries) - nrow(df_wb_clean)
 ```
 
 <!-- CHANGE: new text. The country names are made consistent with the ILO names before the merge (lecture 8, cleaning checklist: consistent values) -->
-There are no more missing values. Before keeping only the relevant columns, we make all the country names consistent with the ILO data: the two organisations spell some countries differently (e.g. "United States" at the World Bank and "United States of America" at the ILO). Since countries spelled differently would otherwise be dropped when the data would be cleaned to keep countries that appear in both datasets.
+There are no more missing values. Before keeping only the relevant columns, we make all the country names consistent with the ILO data: the two organisations spell some countries differently (e.g. "United States" at the World Bank and "United States of America" at the ILO). Otherwise, these countries would be dropped later when we keep only the countries that appear in both datasets.
 
 ```{r}
-# CHANGE (new): I manually gave the World Bank countries the same names as in the ILO data (this is the way I found in the handout from week 7, if you have a better way feel free to use it).In the last version without this, 30 countries, like the United States, the United Kingdom, South Korea, Egypt got be dropped only because of their spelling and not a lack of data.
-# the ILO name, and .default keeps all other names as they are
+# Use the ILO spelling for countries that the two sources name differently; .default keeps all other names
 df_wb_clean <- df_wb_clean |>
   mutate(country = case_when(
     country == "Bahamas, The" ~ "Bahamas",
@@ -663,11 +658,12 @@ df_wb_clean <- df_wb_clean |>
 # Keep only the relevant columns and store the data as a tibble
 df_wb_clean <- df_wb_clean |>
   select(country, year, NY.GDP.PCAP.KD) |>
+  mutate(log_gdp = log(NY.GDP.PCAP.KD)) |>
   as_tibble()
 df_wb_clean
 ```
 
-GDP per capita in constant 2015 US dollars dataset is now ready for analysis and stored in the object df_wb_clean. It contains the minimal relevant data.
+The GDP per capita dataset (constant 2015 US dollars) is now ready for analysis and stored in the object df_wb_clean. It contains the minimal relevant data, including GDP per capita in logs (log_gdp).
 
 <!-- CHANGE (old line 653): removed the sentence saying we would keep only ILO observations from 1960 on (this was never done and the merge in 3.3 drops them anyways) also I'm pretty sure 1960 is only relevant for the LOG capital -->
 As hinted in the exercise, we are later required to merge the datasets `df_ilo_clean` and `df_wb_clean`. Therefore it may be practical to only keep the countries that are in both datasets and to check that the datasets contain identical countries. If not, those outliers will also be filtered out.
@@ -675,7 +671,6 @@ As hinted in the exercise, we are later required to merge the datasets `df_ilo_c
 First we identify countries that do not match.
 
 ```{r}
-# CHANGE (replaces old lines 658-662): old way of doing it head(..., 5), only gave the first 5 countries, couldn't find anywhere that we only had to give the first 5 and not the rest
 # Countries only in the ILO dataset 
 setdiff(df_ilo_clean$ref_area.label, df_wb_clean$country)
 
@@ -707,7 +702,7 @@ setequal(df_ilo_clean$ref_area.label, df_wb_clean$country)
 To finish, we summarize our variables of interest.
 
 ```{r}
-# CHANGE (new): summary of both cleaned datasets 
+# Summary of both cleaned datasets 
 summary(df_ilo_clean)
 summary(df_wb_clean)
 ```
@@ -750,7 +745,7 @@ ilo_merge |>
   nrow()
 ```
 
-These zeros show that the show that the ILO and World Bank Data has the same amount of countries in it's data.
+These zeros show that each country-year appears only once in each dataset (a) and that every ILO country has a match in the World Bank data (b).
 
 ```{r}
 # Merge with an inner join on country and year
