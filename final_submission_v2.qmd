@@ -805,3 +805,456 @@ df_merged |>
 - The sample is not random. A country needs both an ILO survey and GDP data that pass our cleaning (3.2). Countries that did not exist or did not report before 1990 and countries with weak statistical systems are under-represented. Our observations can therefore be influenced by selection bias, as our results describe the countries in our sample, not the whole world.
 
 **5.** The merged data contain `r n_missing` explicit missing values (`NA`) and `r n_duplicates` duplicate country-years: both cleaned datasets had no missing values, and an inner join only keeps rows that match. For this reason we believe no further cleaning is needed. However, the merge creates implicit missing values: a country-year without an ILO survey is simply not a row. These values are not missing completely at random (MCAR): ILO surveys are rarer in the early decades and in countries which run less statistical surveys, which are often poorer countries. We do not impute them, since participation rates for years without a survey cannot be reconstructed reliably, but we report them and keep them in mind when comparing years, since we then compare different sets of countries.
+
+## Explore and visualize the data
+
+For female labour force participation, we use the merged data
+`df_merged`. For GDP per capita, we use the cleaned World Bank data
+`df_wb_clean`: it has a value for every year, whereas the merged data
+only keep the years with an ILO survey. Since the survey years are
+irregular, we summarise participation by decade (the 2020s contain
+2020–2025 only). We use the median, because one country with an extreme
+value does not move it.
+
+```{r}
+# Decade of each observation (e.g. 1987 -> 1980)
+df_explore <- df_merged |>
+  mutate(decade = 10 * (year %/% 10))
+
+# Common style for all our graphs, stored in a list so that it can be
+# added to any plot: little non-data ink, a bold title with the main
+# message, and no legend, since we label the lines directly
+project_style <- list(
+  theme_minimal(base_size = 12),
+  theme(
+    panel.grid.minor = element_blank(),
+    panel.grid.major.x = element_blank(),
+    plot.title = element_text(face = "bold"),
+    plot.subtitle = element_text(size = 10, color = "grey30"),
+    legend.position = "none"
+  )
+)
+```
+
+### Trends in female labour force participation
+
+```{r}
+# Typical participation rate per decade, all countries in the data
+flfp_all <- df_explore |>
+  summarise(
+    countries = n_distinct(country),
+    median_flfp = median(flfp),
+    .by = decade
+  ) |>
+  arrange(decade)
+
+# Check: the same countries in every decade since the 1990s, so that
+# countries entering the data cannot drive the trend
+countries_fixed <- df_explore |>
+  filter(decade >= 1990) |>
+  distinct(country, decade) |>
+  count(country) |>
+  filter(n == 4) |> # observed in the 1990s, 2000s, 2010s and 2020s
+  pull(country)
+
+flfp_fixed <- df_explore |>
+  filter(country %in% countries_fixed, decade >= 1990) |>
+  summarise(median_flfp = median(flfp), .by = decade) |>
+  arrange(decade)
+
+# Values used in the text
+flfp_first <- flfp_all |> slice_min(decade)
+flfp_last <- flfp_all |> slice_max(decade)
+
+# Both samples in one data frame for the plot
+flfp_trend <- bind_rows(
+  flfp_all |>
+    mutate(sample = "All countries in the data"),
+  flfp_fixed |>
+    mutate(sample = paste("Same", length(countries_fixed),
+                          "countries in every\ndecade since the 1990s"))
+)
+
+# Positions of the line labels (instead of a legend)
+flfp_labels <- flfp_trend |>
+  filter(
+    (sample == "All countries in the data" & decade == 1960) |
+      (sample != "All countries in the data" & decade == 2000)
+  )
+
+flfp_trend |>
+  ggplot(aes(x = decade, y = median_flfp, color = sample)) +
+  geom_line(linewidth = 1) +
+  geom_point() +
+  geom_text(
+    data = flfp_labels,
+    aes(
+      label = sample,
+      hjust = if_else(decade == 1960, 0, 1),
+      vjust = if_else(decade == 1960, -2.2, -0.8)
+    ),
+    size = 3.5,
+    fontface = "bold"
+  ) +
+  geom_text(
+    data = flfp_all,
+    aes(x = decade, y = median_flfp, label = countries),
+    inherit.aes = FALSE,
+    vjust = 2,
+    size = 3,
+    color = "grey40"
+  ) +
+  scale_x_continuous(
+    breaks = seq(1960, 2020, by = 10),
+    labels = paste0(seq(1960, 2020, by = 10), "s")
+  ) +
+  scale_y_continuous(
+    limits = c(0, 100),
+    labels = scales::label_percent(scale = 1)
+  ) +
+  scale_color_manual(values = c("grey20", "firebrick")) +
+  labs(
+    x = NULL,
+    y = NULL,
+    title = "Female labour force participation rose in the typical country",
+    subtitle = "Participation rate of women aged 45-54, median across countries per decade.\nGrey numbers: countries in the data",
+    caption = "Source: ILOSTAT and World Bank (merged data)"
+  ) +
+  project_style
+```
+
+**1.** In the typical (median) country, the participation rate of women
+aged 45–54 rose from `r round(flfp_first$median_flfp, 1)` % in the
+`r flfp_first$decade`s to `r round(flfp_last$median_flfp, 1)` % in the
+`r flfp_last$decade`s, an increase of
+`r round(flfp_last$median_flfp - flfp_first$median_flfp)` percentage
+points. We should be careful, for three reasons:
+
+- The sample changes. The number of countries grows from
+  `r flfp_first$countries` in the `r flfp_first$decade`s to
+  `r max(flfp_all$countries)` in the
+  `r flfp_all$decade[which.max(flfp_all$countries)]`s, and the early
+  decades mostly cover countries with labour force surveys. Part of
+  the trend can therefore come from
+  countries entering the data. Among the `r length(countries_fixed)`
+  countries observed in every decade since the 1990s, the median still
+  rises from `r round(flfp_fixed$median_flfp[1], 1)` % to
+  `r round(last(flfp_fixed$median_flfp), 1)` %, so the increase is not
+  only a composition effect.
+- The median describes a typical country, not the world's women: each
+  country counts the same, whatever the size of its population.
+- The rates come from different sources (labour force surveys,
+  censuses, other surveys), which can differ in how they measure work.
+
+```{r}
+# Income groups: thirds of countries by their median GDP per capita
+# over all years (each country stays in one group)
+income_groups <- df_wb_clean |>
+  summarise(gdp_median = median(NY.GDP.PCAP.KD), .by = country) |>
+  mutate(income_group = factor(
+    ntile(gdp_median, 3),
+    levels = 1:3,
+    labels = c("Poorest third", "Middle third", "Richest third")
+  )) |>
+  select(country, income_group)
+
+flfp_groups <- df_explore |>
+  left_join(income_groups, by = "country")
+
+# Median participation per income group and decade, plotted in the
+# middle of each decade (the 2020s only contain 2020-2025)
+flfp_groups_decade <- flfp_groups |>
+  summarise(median_flfp = median(flfp), .by = c(income_group, decade)) |>
+  mutate(mid_year = pmin(decade + 5, 2022.5))
+
+# Change from the 1990s to the 2020s per income group
+flfp_groups_change <- flfp_groups_decade |>
+  filter(decade %in% c(1990, 2020)) |>
+  select(income_group, decade, median_flfp) |>
+  pivot_wider(
+    names_from = decade,
+    values_from = median_flfp,
+    names_prefix = "flfp_"
+  ) |>
+  mutate(change = flfp_2020 - flfp_1990) |>
+  arrange(income_group)
+
+# Countries where participation fell between their first and last
+# observation, if these are at least 10 years apart
+flfp_change_country <- df_merged |>
+  arrange(country, year) |>
+  summarise(
+    years = last(year) - first(year),
+    change = last(flfp) - first(flfp),
+    .by = country
+  ) |>
+  filter(years >= 10)
+
+flfp_groups |>
+  ggplot(aes(x = year, y = flfp)) +
+  geom_line(aes(group = country), color = "grey80", linewidth = 0.3) +
+  geom_line(
+    data = flfp_groups_decade,
+    aes(x = mid_year, y = median_flfp),
+    color = "firebrick",
+    linewidth = 1
+  ) +
+  geom_point(
+    data = flfp_groups_decade,
+    aes(x = mid_year, y = median_flfp),
+    color = "firebrick"
+  ) +
+  facet_wrap(~ income_group) +
+  scale_y_continuous(
+    limits = c(0, 100),
+    labels = scales::label_percent(scale = 1)
+  ) +
+  labs(
+    x = NULL,
+    y = NULL,
+    title = "Participation rose in all income groups, from very different levels",
+    subtitle = "Participation rate of women aged 45-54. Grey: one line per country. Red: median per decade",
+    caption = "Income groups: thirds of countries by median GDP per capita, 1960-2025.\nSource: ILOSTAT and World Bank (merged data)"
+  ) +
+  project_style +
+  theme(strip.text = element_text(face = "bold"))
+```
+
+**2.** Following Goldin, our hypothesis is that the increase is largest
+in middle-income countries, which start lowest (the bottom of the U),
+and smallest in the poorest countries, where many women already work,
+mostly in agriculture. The data mostly confirm it. From the 1990s to
+the 2020s, the median rate rose by
+`r round(flfp_groups_change$change[2])` percentage points in the middle
+third, by `r round(flfp_groups_change$change[3])` in the richest third
+and by `r round(flfp_groups_change$change[1])` in the poorest third. The
+middle third, the lowest group in the 1990s, has caught up with the
+poorest third by the 2020s. Within each group, countries differ a lot,
+especially among the poorest third (grey lines), and participation fell
+in `r sum(flfp_change_country$change < 0)` of the
+`r nrow(flfp_change_country)` countries observed over at least 10
+years.
+
+### Trends in GDP per capita
+
+```{r}
+# Countries with a GDP value in every year from 1970 to 2024
+# (2025 is still missing for several countries)
+countries_1970 <- df_wb_clean |>
+  filter(year >= 1970, year <= 2024) |>
+  count(country) |>
+  filter(n == 55) |>
+  pull(country)
+
+gdp_balanced <- df_wb_clean |>
+  filter(country %in% countries_1970, year >= 1970, year <= 2024)
+
+# Median GDP per capita per year: all countries, and the same countries
+gdp_trend <- bind_rows(
+  df_wb_clean |>
+    summarise(median_gdp = median(NY.GDP.PCAP.KD), .by = year) |>
+    mutate(sample = "All countries in the data"),
+  gdp_balanced |>
+    summarise(median_gdp = median(NY.GDP.PCAP.KD), .by = year) |>
+    mutate(sample = paste("Same", length(countries_1970),
+                          "countries in\nevery year since 1970"))
+)
+
+# Positions of the line labels (instead of a legend)
+gdp_labels <- gdp_trend |>
+  filter(
+    (sample == "All countries in the data" & year == 1995) |
+      (sample != "All countries in the data" & year == 1990)
+  )
+
+# Typical annual growth rate (lag() in an arranged and grouped data
+# frame), only between two consecutive years
+gdp_growth <- df_wb_clean |>
+  arrange(country, year) |>
+  group_by(country) |>
+  mutate(growth = if_else(
+    year - lag(year) == 1,
+    NY.GDP.PCAP.KD / lag(NY.GDP.PCAP.KD) - 1,
+    NA_real_
+  )) |>
+  ungroup()
+
+# Values used in the text
+gdp_fixed <- gdp_trend |>
+  filter(sample != "All countries in the data")
+gdp_1970 <- gdp_fixed$median_gdp[gdp_fixed$year == 1970]
+gdp_2024 <- gdp_fixed$median_gdp[gdp_fixed$year == 2024]
+
+gdp_trend |>
+  ggplot(aes(x = year, y = median_gdp, color = sample)) +
+  geom_line(linewidth = 1) +
+  geom_text(
+    data = gdp_labels,
+    aes(
+      label = sample,
+      hjust = if_else(year == 1995, 0, 1),
+      vjust = if_else(year == 1995, 1.8, -0.6)
+    ),
+    size = 3.5,
+    fontface = "bold"
+  ) +
+  scale_y_log10(labels = scales::label_dollar(accuracy = 1, big.mark = "'")) +
+  scale_x_continuous(breaks = seq(1960, 2020, by = 10)) +
+  scale_color_manual(values = c("grey20", "firebrick")) +
+  labs(
+    x = NULL,
+    y = NULL,
+    title = "GDP per capita grew in the typical country",
+    subtitle = "GDP per capita in constant 2015 US$ (log scale), median across countries per year",
+    caption = "Source: World Bank (NY.GDP.PCAP.KD)"
+  ) +
+  project_style
+```
+
+**1.** In the `r length(countries_1970)` countries observed every year
+since 1970, median GDP per capita rose from
+`r scales::dollar(gdp_1970, accuracy = 1, big.mark = "'")` in 1970 to
+`r scales::dollar(gdp_2024, accuracy = 1, big.mark = "'")` in 2024, i.e.
+it was multiplied by `r round(gdp_2024 / gdp_1970, 1)`. A typical
+country grew by
+`r scales::percent(median(gdp_growth$growth, na.rm = TRUE), accuracy = 0.1)`
+per year, with setbacks in the 1980s, the early 1990s, 2009 and 2020.
+We should be careful about three things:
+
+- The countries in the data change. The median over all countries is
+  lower in the 1980s and 1990s, when poorer countries enter the data,
+  and drops in 2025, when several countries have no value yet.
+- Each country counts the same, whatever its population.
+- Constant 2015 US dollars at market exchange rates do not account for
+  price levels (no PPP), which understates living standards in poor
+  countries.
+
+```{r}
+# Richest and poorest quarter of countries in 1970, followed over time
+groups_1970 <- gdp_balanced |>
+  filter(year == 1970) |>
+  mutate(quarter_1970 = ntile(NY.GDP.PCAP.KD, 4)) |>
+  select(country, quarter_1970)
+
+gdp_rich_poor <- gdp_balanced |>
+  inner_join(groups_1970, by = "country") |>
+  filter(quarter_1970 %in% c(1, 4)) |>
+  mutate(group = if_else(quarter_1970 == 4, "rich", "poor")) |>
+  summarise(median_gdp = median(NY.GDP.PCAP.KD), .by = c(group, year))
+
+# Gap between the two groups in 1970 and 2024
+gdp_gap <- gdp_rich_poor |>
+  filter(year %in% c(1970, 2024)) |>
+  pivot_wider(names_from = group, values_from = median_gdp) |>
+  arrange(year) |>
+  mutate(
+    difference = rich - poor,
+    ratio = rich / poor
+  )
+
+# Fastest-growing country of the poorest quarter in 1970
+fastest_poor <- gdp_balanced |>
+  inner_join(groups_1970, by = "country") |>
+  filter(quarter_1970 == 1, year %in% c(1970, 2024)) |>
+  arrange(country, year) |>
+  summarise(
+    factor = last(NY.GDP.PCAP.KD) / first(NY.GDP.PCAP.KD),
+    .by = country
+  ) |>
+  slice_max(factor, n = 1)
+
+gdp_gap |>
+  mutate(
+    across(
+      c(rich, poor, difference),
+      \(x) scales::dollar(x, accuracy = 1, big.mark = "'")
+    ),
+    ratio = round(ratio, 1)
+  ) |>
+  knitr::kable(
+    col.names = c("Year", "Richest quarter in 1970", "Poorest quarter in 1970",
+                  "Difference (US$)", "Ratio rich / poor"),
+    align = "lrrrr"
+  )
+
+gdp_rich_poor |>
+  ggplot(aes(x = year, y = median_gdp, color = group)) +
+  geom_line(linewidth = 1) +
+  # Label each line at its end instead of using a legend
+  geom_text(
+    data = gdp_rich_poor |> filter(year == 2024),
+    aes(
+      label = if_else(group == "rich", "Richest quarter in 1970",
+                      "Poorest quarter in 1970"),
+      vjust = if_else(group == "rich", 1.8, -1)
+    ),
+    hjust = 1,
+    size = 3.5,
+    fontface = "bold"
+  ) +
+  scale_y_log10(labels = scales::label_dollar(accuracy = 1, big.mark = "'")) +
+  scale_x_continuous(breaks = seq(1970, 2020, by = 10)) +
+  scale_color_manual(values = c(rich = "grey20", poor = "firebrick")) +
+  labs(
+    x = NULL,
+    y = NULL,
+    title = "The gap between rich and poor countries did not close",
+    subtitle = paste("GDP per capita in constant 2015 US$ (log scale), median per group,",
+                     "same", length(countries_1970), "countries in every year"),
+    caption = "Source: World Bank (NY.GDP.PCAP.KD)"
+  ) +
+  project_style
+```
+
+**2.** We compare the richest and the poorest quarter of countries in
+1970 and follow the same countries until 2024. The trend is similar:
+GDP per capita was multiplied by
+`r round(gdp_gap$poor[2] / gdp_gap$poor[1], 1)` in the poorest quarter
+and by `r round(gdp_gap$rich[2] / gdp_gap$rich[1], 1)` in the richest,
+so the lines are almost parallel on the log scale. The relative gap
+therefore barely changed: the typical rich country was
+`r round(gdp_gap$ratio[1])` times richer than the typical poor one in
+1970 and `r round(gdp_gap$ratio[2])` times in 2024. The absolute gap,
+however, grew from
+`r scales::dollar(gdp_gap$difference[1], accuracy = 1, big.mark = "'")`
+to `r scales::dollar(gdp_gap$difference[2], accuracy = 1, big.mark = "'")`.
+Poor countries did not catch up on average, but the medians hide
+exceptions: `r fastest_poor$country`'s GDP per capita was multiplied by
+`r round(fastest_poor$factor)`.
+
+## Goldin's U-Shape theory
+
+### Theoretical considerations
+
+**1.** Goldin's graph is a cross-section of countries around 1980. It
+plots the participation rate of women aged 45–59 against the log of GDP
+per capita in 1985, with a quadratic fit. Participation is high in the
+poorest countries (around 0.9 in Tanzania and Mozambique). The fitted
+curve reaches its minimum (about 0.33) in middle-income countries,
+where some rates are very low (e.g. Algeria, Guatemala), and rises
+again in rich countries (e.g. Sweden, USA). We therefore expect a
+negative correlation at low income levels and a positive one at high
+income levels: a U-shape, not a linear relation. Goldin explains it as
+follows. In poor countries, women work on family farms. With
+industrialisation, work moves to factories, where married women face a
+social stigma, and higher incomes of husbands allow them to stay at
+home. With more education and white-collar jobs, women return to the
+labour market. The points are widely scattered around the curve, and
+some countries are excluded (centrally planned countries, Middle East).
+
+**2.** Yes. Between 1990 and 2020, education and service jobs expanded
+in most countries, and women aged 45–54 in 2020 belong to generations
+with much higher education. We therefore expect higher participation at
+all income levels, especially in middle- and high-income countries,
+which would make the U flatter, with a bottom that is less deep and
+shifted to the right. The countries in the data also change (e.g. former
+centrally planned countries, excluded by Goldin, have high
+participation).
+
+**3.** Today, we expect Switzerland to be higher than Italy and at least
+as high as Germany, France and Austria: it is richer, its unemployment
+is low and part-time work is very common, and part-time workers count as
+participating in the labour force. In the past, we would expect it to be
+lower than France, because of a traditional family model (women's right
+to vote only in 1971), joint taxation of married couples and expensive
+childcare.
