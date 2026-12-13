@@ -497,9 +497,12 @@ cat("Number of countries:", length(unique(df_ilo$ref_area)), "\n")
 # Checking time restriction
 cat("Date from:", min(df_ilo$time), "\n")
 cat("Date to:", max(df_ilo$time))
+# Checking impossible values
+cat ("Participation rate greater or equal to zero:", all(df_ilo$obs_value >= 0, na.rm = TRUE))
+cat ("Participation rate smaller or equal to 100:", all(df_ilo$obs_value <= 100, na.rm = TRUE))
 ```
 
-The age and time constraints are met, however the number of countries is too high. Before addressing this issue we will take a look at the World Bank data:
+The age and time constraints are met, and the participation rates range from zero to 100. However the number of countries is too high. Before addressing this issue we will take a look at the World Bank data:
 
 ```{r}
 # Checking the names of columns
@@ -552,9 +555,10 @@ df_ilo_labeled <- df_ilo_labeled |>
 glimpse(df_ilo_labeled)
 ```
 
-All observations that are non-empty in the variable `note_classif.label` are noncompliant with our age constraint. Therefore we will exclude them from the dataset.
+After examining the classification notes, we found that all non-missing notes indicate deviations from our required age group of 45–54. We therefore exclude these observations to ensure that all participation rates refer to the same age group and remain comparable across countries and years.
 
 ```{r}
+# This only keeps rows that have missing values in note_classif.label and then removes the column
 df_ilo_labeled <- df_ilo_labeled |>
   filter(is.na(note_classif.label)) |>
   select(-note_classif.label)
@@ -564,17 +568,18 @@ glimpse(df_ilo_labeled)
 Now we check if we have multiple observations for the same country and year and if there are empty rows.
 
 ```{r}
-# ILO test: multiple observations for the same country and year
+# This counts how many rows must be removed to obtain exactly one observation per country–year combination.
 df_ilo_labeled |>
   count(ref_area.label, time) |>
   summarise(duplicates = sum(n - 1))
 
+# This counts any missing values in the data
 df_ilo_labeled |>
   filter(is.na(obs_value)) |>
   nrow()
 ```
 
-There are no missing values and there are 510 instances where there is more than one observation per year for a given country. We take a closer look at the respective data to find out why. To do that, we create another object with the same data as `df_ilo_labeled`, but without the filters.
+There are no missing values. However, there are 510 redundant observations that would need to be removed to obtain exactly one observation per country–year combination. We examine the affected observations to identify the source of these duplicates. To do that, we create another object with the same data as `df_ilo_labeled`, but without the filters.
 
 ```{r}
 # Create a labeled full data set
