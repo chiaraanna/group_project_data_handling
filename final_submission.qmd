@@ -951,13 +951,20 @@ project_style <- list(
 ### Trends in female labour force participation
 
 ```{r}
-# Typical participation rate per decade, all countries in the data
-flfp_all <- df_explore |>
+# Median participation rate per country and decade 
+flfp_country_decade <- df_explore |>   
+  group_by(country, decade) |>   
   summarise(
-    countries = n_distinct(country),
-    median_flfp = median(flfp),
-    .by = decade
-  ) |>
+    country_median = median(flfp), 
+    .groups = "drop")
+
+# Median participation rate across countries 
+flfp_all <- flfp_country_decade |>   	
+  group_by(decade) |>  
+  summarise(
+    countries = n_distinct(country),         		
+    median_flfp = median(country_median),
+    .groups = "drop") |>
   arrange(decade)
 
 # Check: the same countries in every decade since the 1990s, so that
