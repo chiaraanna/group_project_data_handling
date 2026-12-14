@@ -251,7 +251,7 @@ error_ilo <- tryCatch(
 ```
 
 Without a country, our function returns data for
-`r n_distinct(ilo_all$Country_code)`, countries and territories, the same number
+`r n_distinct(ilo_all$Country_code)` countries and territories, the same number
 as in the Part 1 data (`r n_distinct(df_ilo$ref_area)`) and no country code
 appears in only one of the two. An invalid country code does not crash the
 function: it returns our own error message "`r error_ilo`".
