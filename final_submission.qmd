@@ -1081,10 +1081,13 @@ income_groups <- df_wb_clean |>
 flfp_groups <- df_explore |>
   left_join(income_groups, by = "country")
 
-# Median participation per income group and decade, plotted in the
-# middle of each decade (the 2020s only contain 2020-2025)
+# Median participation per country and decade, followed by
+# the median across countries within each income group
 flfp_groups_decade <- flfp_groups |>
-  summarise(median_flfp = median(flfp), .by = c(income_group, decade)) |>
+  summarise(country_median = median(flfp),
+            .by = c(country, income_group, decade)) |>
+  summarise(median_flfp = median(country_median),
+            .by = c(income_group, decade)) |>
   mutate(mid_year = pmin(decade + 5, 2022.5))
 
 # Change from the 1990s to the 2020s per income group
@@ -1143,7 +1146,10 @@ flfp_groups |>
 **2.** Following Goldin, our hypothesis is that the increase is largest
 in middle-income countries, which start lowest (the bottom of the U),
 and smallest in the poorest countries, where many women already work,
-mostly in agriculture. The data mostly confirm it. From the 1990s to
+mostly in agriculture. The data partially support this hypothesis. For each income group, 
+we first calculate the median participation rate per country and decade 
+and then take the median across countries, giving each country equal weight. 
+From the 1990s to
 the 2020s, the median rate rose by
 `r round(flfp_groups_change$change[2])` percentage points in the middle
 third, by `r round(flfp_groups_change$change[3])` in the richest third
