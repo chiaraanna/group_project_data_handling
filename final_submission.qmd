@@ -468,7 +468,7 @@ df_wb |>
 
 - **Definition:** The indicator measures the share of women aged 45–54 who are employed or unemployed, actively seeking work and available to work.
 - **Units:** Percent of the female population aged 45–54.
-- **Quality:** All 4,535 observations refer to women aged 45–54. However, 477 country-year combinations contain multiple observations, which require investigation during cleaning.
+- **Quality:** All 4,537 observations refer to women aged 45–54. However, 477 country-year combinations contain multiple observations, which require investigation during cleaning.
 - **Unit of observation:** A reported participation rate for a country or territory in a given year, with source information. Country-year combinations are not always unique.
 - **Time structure:** Annual panel data: countries and territories are observed repeatedly over time.
 
