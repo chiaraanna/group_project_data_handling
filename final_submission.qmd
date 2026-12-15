@@ -96,6 +96,8 @@ all countries and is adjusted for inflation (2015 US\$).
 toc_wdi <- WDIsearch('gdp.*capita.*US')
 print(toc_wdi)
 
+toc_wdi <- toc_wdi[toc_wdi[, 1] %in% c("NY.GDP.PCAP.KD", "NY.GDP.PCAP.CD"), ]
+
 for (i in seq_len(nrow(toc_wdi))){
   pointer <- WDI(indicator=toc_wdi[i,1], end=2025)
   first_year <- min(pointer$year)
@@ -436,7 +438,7 @@ str(df_ilo)
 str(df_wb)
 ```
 
-The ILO dataset is a tibble with 4,535 rows and 12 columns in long format. Country/territory names, sources, indicator descriptions, sex, age groups and notes are character variables. The year `time`, participation rate `obs_value` and source flag `best_source` are numeric.
+The ILO dataset is a tibble with `r format(nrow(df_ilo), big.mark = ",")` rows and 12 columns in long format. Country/territory names, sources, indicator descriptions, sex, age groups and notes are character variables. The year `time`, participation rate `obs_value` and source flag `best_source` are numeric.
 
 The World Bank dataset is a data frame with 17,556 rows and 5 columns in long format, including countries and regional aggregates. Country names and codes `country`, `iso2c`, `iso3c` are character variables, `year` is an integer, and GDP per capita `NY.GDP.PCAP.KD` is numeric.
 
@@ -468,7 +470,7 @@ df_wb |>
 
 - **Definition:** The indicator measures the share of women aged 45–54 who are employed or unemployed, actively seeking work and available to work.
 - **Units:** Percent of the female population aged 45–54.
-- **Quality:** All 4,535 observations refer to women aged 45–54. However, 477 country-year combinations contain multiple observations, which require investigation during cleaning.
+- **Quality:** All `r format(nrow(df_ilo), big.mark = ",")` observations refer to women aged 45–54. However, 477 country-year combinations contain multiple observations, which require investigation during cleaning.
 - **Unit of observation:** A reported participation rate for a country or territory in a given year, with source information. Country-year combinations are not always unique.
 - **Time structure:** Annual panel data: countries and territories are observed repeatedly over time.
 
@@ -721,7 +723,7 @@ df_wb_countries |>
 <!-- CHANGE ( all new text) explaining why we drop only the missing country-years instead of whole countries (lecture 8: trade-off between data loss and bias; lecture 9: missing values are not MCAR). -->
 The missing values are spread over many countries: some territories have no GDP data at all, many series start only after 1960 (sometimes because the country did not exist yet, sometimes because they did not report it), and some end before 2025. They are therefore not missing completely at random (MCAR).
 
-We could fill them by interpolation, extrapolation or forward/backward filling (`fill()`), but these methods assume that GDP per capita stays constant or follows a constant trend over many years, which is hard to justify. We therefore decided to only drop the years countries didn't have GDP data (complete case analysis) and keep all other years of these countries. Dropping whole countries instead would lose much more data and bias the sample towards countries with a complete GDP series since 1960, which tend to be wealthier and more developed countries. We report the number of dropped observations below and keep this limitation in mind in our conclusions.
+We could fill them by interpolation, extrapolation or forward/backward filling (`fill()`), but these methods assume that GDP per capita stays constant or follows a constant trend over many years, which is hard to justify. We therefore decided to drop observations with missing GDP data (complete case analysis), but keep all other rows of these countries. Dropping whole countries instead would lose much more data and bias the sample towards countries with a complete GDP series since 1960, which tend to be wealthier and more developed countries. We report the number of dropped observations below and keep this limitation in mind in our conclusions.
 
 ```{r}
 # Drop country-years with missing GDP data while retaining
@@ -830,11 +832,11 @@ The data are now ready for the next part and stored in the objects `df_ilo_clean
 
 ## Merge the data
 
-We start from the two cleaned datasets `df_ilo_clean` and `df_wb_clean` (3.2). Before merging, we give the keys the same names in both datasets and check them. After merging, we check how many rows the merge returns and whether it created missing values or duplicates.
+### Unify the names
+We start from the two cleaned datasets `df_ilo_clean` and `df_wb_clean` from part 3.2. 
+The first step is to give the keys the same names and types in both datasets:
 
 ```{r}
-# Same key names and types in both datasets,
-# and clearer names for the participation rate and GDP per capita
 ilo_merge <- df_ilo_clean |>
   mutate(country = ref_area.label,
          year = as.integer(time),
@@ -845,85 +847,81 @@ wb_merge <- df_wb_clean |>
   mutate(year = as.integer(year),
          gdp_capita = NY.GDP.PCAP.KD) |>
   select(-NY.GDP.PCAP.KD)
-
-# Check the keys before merging
-# (a) one row per country and year in each dataset
-ilo_merge |>
-  count(country, year) |>
-  filter(n > 1) |>
-  nrow()
-
-wb_merge |>
-  count(country, year) |>
-  filter(n > 1) |>
-  nrow()
-
-# (b) ILO observations whose country has no match in the World Bank data
-ilo_merge |>
-  anti_join(wb_merge, by = "country") |>
-  nrow()
 ```
 
-These zeros show that each country-year appears only once in each dataset (a) and that every ILO country has a match in the World Bank data (b).
+**1.** We merge on two keys: the country (`ref_area.label` in the ILO data, `country` in the World Bank data) and the year (`time` and `year`). This combination is the unit of observation: a country in a given year. Each combination appears only once in each dataset (duplicate checks in 3.2), so the merge is one-to-one.
+
+**2.** Yes, the merging requires:
+
+- That the countries in both datasets are spelled identically, in order for R to recognize them as the same observation. This was done in the cleaning part (part 3.2) by matching the names of countries in both datasets. 
+- The keys also need the same names and type in both datasets. So we created `country` and `year` (as an integer) in the ILO data, and we also renamed the participation rate and GDP per capita (to `flfp` and `gdp_capita`) to make them easier to understand.
+
+### Merge the datasets
+
+First, we merge the data with an inner join:
 
 ```{r}
-# Merge with an inner join on country and year
-df_merged <- inner_join(ilo_merge, wb_merge, by = c("country", "year"))
+df_merge <- inner_join(ilo_merge, wb_merge, by = c("country", "year"))
+```
 
-# Then check how many rows the merge returns
+Then we check how many rows the merge returns:
+
+```{r}
+nrow(df_merge)
+```
+
+For comparison, we check the number of rows in `ilo_merge` and `wb_merge`:
+
+```{r}
 nrow(ilo_merge)
-nrow(wb_merge)
-nrow(df_merged)
+nrow(wb_merge) 
+```
 
-# ILO observations without GDP data, which the merge drops
-ilo_lost <- anti_join(ilo_merge, wb_merge, by = c("country", "year"))
+We then check for any missing values or duplicates in the dataset:
 
-# Missing values and duplicates after the merge (expected: 0)
-n_missing <- sum(is.na(df_merged))
-n_duplicates <- df_merged |>
+```{r}
+n_missing <- sum(is.na(df_merge))
+n_missing 
+
+n_duplicates <- df_merge |>
   count(country, year) |>
   filter(n > 1) |>
   nrow()
-n_missing
 n_duplicates
-
-# Overview of the merged data
-glimpse(df_merged)
-summary(df_merged)
-
-df_merged |>
-  summarise(observations = n(),
-            countries = n_distinct(country),
-            first_year = min(year),
-            last_year = max(year))
-
-# Is the panel complete? Number of years, first and last year per country
-df_merged |>
-  group_by(country) |>
-  summarize(n_distinct(year), min(year), max(year))
 ```
 
-**1.** We merge on two keys: the country (`ref_area.label` in the ILO data, `country` in the World Bank data) and the year (`time` and `year`). Together, they identify the unit of observation, a country in a given year. Each combination appears only once in each dataset (check (a)), so the merge is one-to-one.
+Finally, an overview of the merged dataset to check that it contains all the variables we need for the analysis and that their values are plausible:
 
-**2.** Yes, two steps:
+```{r}
+summary(df_merge)
+```
 
-- The keys need the same names and type in both datasets. So we created `country` and `year` (as an integer) in the ILO data, and gave the participation rate and GDP per capita clearer names (`flfp` and `gdp_capita`).
-- The country names must also be spelled identically, since the ILO and the World Bank sometimes name the same country differently. So we matched the country names during cleaning (3.2), and check (b) confirms that every ILO country has a match in the World Bank data.
+**3.** An inner join (`inner_join()`), which keeps only the observations that appear in both datasets, meaning every observation in our analysis needs both the participation rate and GDP per capita to appear in the merged data. We believe this is the best option, as a left join on the ILO data would add rows with a participation rate but without GDP data, a right join would add many rows without a participation rate and a full join would add even more incomplete rows.
 
-**3.** An inner join (`inner_join()`), which keeps only the observations with a match in both datasets, i.e. the same country and year. Every observation in our analysis, like every point in Goldin's graph, needs both the participation rate and GDP per capita. A left join on the World Bank data would add many rows without a participation rate, because the World Bank reports every year while the ILO relies on surveys that are not run every year. A full join would add even more. A left join on the ILO data would keep participation rates for years without GDP data, such as before 1960.
 
-**4.** Our sample is limited to country-years where both variables exist:
+### Implications of the merge
 
-- The merge drops `r nrow(ilo_lost)` ILO observations without GDP data; `r sum(ilo_lost$year < 1960)` of them are from before 1960, when the World Bank data start. The merged data contain `r nrow(df_merged)` observations for `r n_distinct(df_merged$country)` countries between `r min(df_merged$year)` and `r max(df_merged$year)`.
-- The panel is unbalanced: countries are observed for different numbers of years and periods (panel check above). Therefore an average over all countries can change just because the list of countries in the data changed with, for example, the addition of any country with very high or low participation. 
-- The sample is not random. A country needs both an ILO survey and GDP data that pass our cleaning (3.2). Countries that did not exist or did not report before 1990 and countries with weak statistical systems are under-represented. Our observations can therefore be influenced by selection bias, as our results describe the countries in our sample, not the whole world.
+**4.** The inner join does limit our observations to country-years for which both variables exist:
 
-**5.** The merged data contain `r n_missing` explicit missing values (`NA`) and `r n_duplicates` duplicate country-years: both cleaned datasets had no missing values, and an inner join only keeps rows that match. For this reason we believe no further cleaning is needed. However, the merge creates implicit missing values: a country-year without an ILO survey is simply not a row. These values are not missing completely at random (MCAR): ILO surveys are rarer in the early decades and in countries which run less statistical surveys, which are often poorer countries. We do not impute them, since participation rates for years without a survey cannot be reconstructed reliably, but we report them and keep them in mind when comparing years, since we then compare different sets of countries.
+- The merge drops all the country-years with an ILO survey but with no GDP data collected by the World Bank: 
+
+```{r}
+# Countries with ILO observations but no GDP data, which are dropped by the inner join
+ilo_lost <- anti_join(ilo_merge, wb_merge, by = c("country", "year"))
+ilo_lost
+```
+
+So `r nrow(ilo_lost)` ILO observations are dropped due to a lack of GDP data, which represents `r round(nrow(ilo_lost) / nrow(ilo_merge) * 100, 1)`% of the initial ILO cleaned data.
+Additionally, `r sum(ilo_lost$year < 1960)` of these dropped observations are from before 1960, when the World Bank had not started collecting data yet.
+
+- The inner join also only keeps country-years with both a participation rate and GDP data, but these dropped observations are not random. From 1960 onwards, they come mostly from small territories and from Eastern European countries before 1990 (e.g. Poland and Romania), whose GDP data only start after the end of their centrally planned economies. These countries are therefore under-represented in the years before their GDP data start, which could lead to selection bias. As only a small share of the observations is dropped, we expect the effect to be limited.
+
+**5.** The merged data contain `r n_missing` explicit missing values (NA) and `r n_duplicates` duplicate country-years. Both cleaned datasets had no missing values before being merged, and an inner join only keeps rows that match. For this reason we believe no further cleaning is needed. The merged data still have implicit missing values, as a country-year without an ILO survey is simply not a row. These values are not missing completely at random (MCAR), as ILO surveys are rarer in the early decades and in countries which run fewer statistical surveys, which are often poorer countries. We do not impute them, since participation rates for years without a survey cannot be reconstructed reliably; we only report them and keep them in mind during our analysis.
 
 ## Explore and visualize the data
 
 For female labour force participation, we use the merged data
-`df_merged`. For GDP per capita, we use the cleaned World Bank data
+`df_merge`. For GDP per capita, we use the cleaned World Bank data
 `df_wb_clean`: it has a value for every year, whereas the merged data
 only keep the years with an ILO survey. Since the survey years are
 irregular, we summarise participation by decade (the 2020s contain
@@ -932,7 +930,7 @@ value does not move it.
 
 ```{r}
 # Decade of each observation (e.g. 1987 -> 1980)
-df_explore <- df_merged |>
+df_explore <- df_merge |>
   mutate(decade = 10 * (year %/% 10))
 
 # Common style for all our graphs, stored in a list so that it can be
@@ -1105,7 +1103,7 @@ flfp_groups_change <- flfp_groups_decade |>
 
 # Countries where participation fell between their first and last
 # observation, if these are at least 10 years apart
-flfp_change_country <- df_merged |>
+flfp_change_country <- df_merge |>
   arrange(country, year) |>
   summarise(
     years = last(year) - first(year),
@@ -1531,7 +1529,7 @@ The countries in the data change a lot: `r decade_counts$n[1]` countries in the 
 
 #### Female labour force participation in Switzerland
 
-We compare Switzerland with Germany, France and Italy, as suggested in the guidelines.
+We now focus on the female labour force participation in switzerland and a few of its neighbours in order
 
 ```{r}
 # Switzerland and its neighbours
@@ -1585,7 +1583,7 @@ p_ch
 
 ```{r}
 # GDP and participation of the four countries over time (merged data)
-df_ch_gdp <- df_merged |>
+df_ch_gdp <- df_merge |>
   filter(country %in% neighbours)
 
 # First and last year of each country, to show the direction of time
