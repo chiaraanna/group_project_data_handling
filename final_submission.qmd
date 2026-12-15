@@ -587,6 +587,7 @@ df_ilo_labeled_full <- label_ilostat(df_ilo)
 
 # Show all instances where there are multiple year-value combinations for a given country
 df_ilo_labeled_full_duplicates <- df_ilo_labeled_full |>
+  filter(is.na(note_classif.label)) |>
   semi_join(df_ilo_labeled, by = c("ref_area.label", "time", "obs_value")) |>
   group_by(ref_area.label, time) |>
   filter(n() > 1) |>
