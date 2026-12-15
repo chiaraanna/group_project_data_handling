@@ -723,7 +723,8 @@ The missing values are spread over many countries: some territories have no GDP 
 We could fill them by interpolation, extrapolation or forward/backward filling (`fill()`), but these methods assume that GDP per capita stays constant or follows a constant trend over many years, which is hard to justify. We therefore decided to only drop the years countries didn't have GDP data (complete case analysis) and keep all other years of these countries. Dropping whole countries instead would lose much more data and bias the sample towards countries with a complete GDP series since 1960, which tend to be wealthier and more developed countries. We report the number of dropped observations below and keep this limitation in mind in our conclusions.
 
 ```{r}
-# This code only drops the country-years without GDP data to avoid biases (complete case analysis, lecture 8).
+# Drop country-years with missing GDP data while retaining
+# all other available observations (complete case analysis, lecture 8).
 df_wb_clean <- df_wb_countries |>
   filter(!is.na(NY.GDP.PCAP.KD))
 
