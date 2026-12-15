@@ -436,7 +436,7 @@ str(df_ilo)
 str(df_wb)
 ```
 
-The ILO dataset is a tibble with 4,535 rows and 12 columns in long format. Country/territory names, sources, indicator descriptions, sex, age groups and notes are character variables. The year `time`, participation rate `obs_value` and source flag `best_source` are numeric.
+The ILO dataset is a tibble with 4,537 rows and 12 columns in long format. Country/territory names, sources, indicator descriptions, sex, age groups and notes are character variables. The year `time`, participation rate `obs_value` and source flag `best_source` are numeric.
 
 The World Bank dataset is a data frame with 17,556 rows and 5 columns in long format, including countries and regional aggregates. Country names and codes `country`, `iso2c`, `iso3c` are character variables, `year` is an integer, and GDP per capita `NY.GDP.PCAP.KD` is numeric.
 
@@ -468,7 +468,7 @@ df_wb |>
 
 - **Definition:** The indicator measures the share of women aged 45–54 who are employed or unemployed, actively seeking work and available to work.
 - **Units:** Percent of the female population aged 45–54.
-- **Quality:** All 4,535 observations refer to women aged 45–54. However, 477 country-year combinations contain multiple observations, which require investigation during cleaning.
+- **Quality:** All 4,537 observations refer to women aged 45–54. However, 477 country-year combinations contain multiple observations, which require investigation during cleaning.
 - **Unit of observation:** A reported participation rate for a country or territory in a given year, with source information. Country-year combinations are not always unique.
 - **Time structure:** Annual panel data: countries and territories are observed repeatedly over time.
 
@@ -721,7 +721,7 @@ df_wb_countries |>
 <!-- CHANGE ( all new text) explaining why we drop only the missing country-years instead of whole countries (lecture 8: trade-off between data loss and bias; lecture 9: missing values are not MCAR). -->
 The missing values are spread over many countries: some territories have no GDP data at all, many series start only after 1960 (sometimes because the country did not exist yet, sometimes because they did not report it), and some end before 2025. They are therefore not missing completely at random (MCAR).
 
-We could fill them by interpolation, extrapolation or forward/backward filling (`fill()`), but these methods assume that GDP per capita stays constant or follows a constant trend over many years, which is hard to justify. We therefore decided to only drop the years countries didn't have GDP data (complete case analysis) and keep all other years of these countries. Dropping whole countries instead would lose much more data and bias the sample towards countries with a complete GDP series since 1960, which tend to be wealthier and more developed countries. We report the number of dropped observations below and keep this limitation in mind in our conclusions.
+We could fill them by interpolation, extrapolation or forward/backward filling (`fill()`), but these methods assume that GDP per capita stays constant or follows a constant trend over many years, which is hard to justify. We therefore decided to drop observations with missing GDP data (complete case analysis), but keep all other rows of these countries. Dropping whole countries instead would lose much more data and bias the sample towards countries with a complete GDP series since 1960, which tend to be wealthier and more developed countries. We report the number of dropped observations below and keep this limitation in mind in our conclusions.
 
 ```{r}
 # Drop country-years with missing GDP data while retaining
