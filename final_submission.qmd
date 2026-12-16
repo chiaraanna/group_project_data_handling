@@ -33,10 +33,10 @@ library(tidyr)
 library(ggplot2)
 ```
 
-## Female labour force participation (ILO)
+## Female labor force participation (ILO)
 
-**1.** We selected "Labour force participation rate by sex and age"
-(`EAP_DWAP_SEX_AGE_RT_A`). It measures the labour force as a percentage
+**1.** We selected "labor force participation rate by sex and age"
+(`EAP_DWAP_SEX_AGE_RT_A`). It measures the labor force as a percentage
 of the population in the corresponding sex and age group. We focus on
 women aged 45–54. Among the matching annual series in the ILOSTAT
 catalogue, this dataset has the earliest starting year (1946), whereas
@@ -46,9 +46,9 @@ the ILO modelled series (`EAP_2WAP_SEX_AGE_RT_A`) starts in 1990 and
 **2.**
 
 ```{r}
-# Search for labour force participation datasets
+# Search for labor force participation datasets
 toc <- get_ilostat_toc(
-  search = "Labour force participation",
+  search = "labor force participation",
   quiet = TRUE
 )
 
@@ -141,7 +141,7 @@ saveRDS(df_ilo, "data/df_ilostat_womenparticipation.RDS")
 saveRDS(gdp_per_capita, "data/df_WorldBank_gdp_capita.RDS")
 ```
 
-# Programming your own API functions
+# Programming our own API functions
 ## R Setup {.unnumbered}
 
 ```{r}
@@ -153,8 +153,8 @@ df_ilo <- readRDS("data/df_ilostat_womenparticipation.RDS")
 df_wb <- readRDS("data/df_WorldBank_gdp_capita.RDS")
 ```
 
-## Female labour force participation (ILO)
-### Retrieve data using your own API wrapper
+## Female labor force participation (ILO)
+### Retrieve data using our own API wrapper
 
 **Explanation of the URL.** Our function builds the URL from the ILO
 SDMX endpoint `https://sdmx.ilo.org/rest/data/`, the dataflow with
@@ -258,7 +258,7 @@ as in the Part 1 data (`r n_distinct(df_ilo$ref_area)`) and no country code
 appears in only one of the two. An invalid country code does not crash the
 function: it returns our own error message "`r error_ilo`".
 
-### Test your API
+### Test our API
 
 **1.** We apply our function to Switzerland, the USA and Germany for
 2023, using `lapply()` over the country codes.
@@ -337,7 +337,7 @@ choice of setting makes no difference here.
 
 ## Bonus: GDP per capita (World Bank)
 
-### Import the data using your own API wrapper
+### Import the data using our own API wrapper
 
 ```{r}
 get_wbdata <- function(indicator = "NY.GDP.PCAP.KD", country = "all",
@@ -392,7 +392,7 @@ get_wbdata <- function(indicator = "NY.GDP.PCAP.KD", country = "all",
 }
 ```
 
-### Test your API
+### Test our API
 
 ```{r}
 wb_own <- lapply(countries, function(x) {
@@ -521,7 +521,6 @@ cat("Date from:", min(df_wb$year), "\n")
 cat("Date to:", max(df_wb$year))
 ```
 
-<!-- CHANGE (old line 408): the World Bank data doesn't keep no age variable, so only the unit and the time constraint are checked here in the previous code -->
 The unit (constant 2015 US dollars) and the time constraints are met, however the number of countries is too high and there is no LOG variable yet. We address both issues below.
 
 We will now move on to the task. Our goal is to create a minimal data frame or tibble with the variables `ref_area.label` (country), `time` (year) and `obs_value` (participation rate).
@@ -543,7 +542,6 @@ colnames(df_ilo_labeled)
 head(unique(df_ilo_labeled$ref_area.label),5)
 ```
 
-<!-- CHANGE (old line 429): the extra "countries" are mostly territories (Aruba, Anguilla, etc), there is actually only 1 dissolved country in the list the Netherlands Antilles. -->
 It appears that the data indeed contain data per country. The number is higher than expected because the list also contains territories (e.g. Aruba and Anguilla) and countries that no longer exist (e.g. the Netherlands Antilles).
 
 We now want to remove any variables that are not relevant to our analysis. We will exclude `source.label`, `indicator.label`, `sex.label`, `classif1.label`, `obs_status.label`,`note_source.label`, `note_indicator.label` and `best_source` because they do not add any new information.
@@ -609,7 +607,7 @@ df_ilo_labeled_full_duplicates |>
   count(sources, sort = TRUE)
 ```
 
-There are 17 different source combinations, which affect 477 country-years. There are multiple patterns, so we need to find an abstract solution that will correct all flaws at once. We will prioritize Labour Force Survey (LFS) observations and retain only one observation per country-year combination. If no LFS observations are available, we will retain the first available observation from an alternative source.
+There are 17 different source combinations, which affect 477 country-years. There are multiple patterns, so we need to find an abstract solution that will correct all flaws at once. We will prioritize labor Force Survey (LFS) observations and retain only one observation per country-year combination. If no LFS observations are available, we will retain the first available observation from an alternative source.
 
 ```{r}
 df_ilo_clean <- df_ilo_labeled_full |>
@@ -640,7 +638,7 @@ df_ilo_clean <- df_ilo_clean |>
 df_ilo_clean
 ```
 
-The female labour force participation rate dataset is now ready for analysis and stored in the object `df_ilo_clean`. It contains the minimal relevant data. 
+The female labor force participation rate dataset is now ready for analysis and stored in the object `df_ilo_clean`. It contains the minimal relevant data. 
 
 Let's move on to the GDP per capita data. Our goal is to store an object that contains unique observations of the variables `country`, `year`, and `NY.GDP.PCAP.KD`.
 
@@ -699,7 +697,6 @@ df_wb_countries |>
   summarise(redundancies = sum(n - 1))
 ```
 
-<!-- CHANGE: ( completely new idea but replaces the lines 576-641 that were slightly flawed as it didn't eliminate n/a data but rather it deleted , which is an issue because these are usually poor and developing countries that simply could not afford to run the statistics departments. But they are extremely important to create a contrast between rich and poor countries in the data, they are also extremely important in the part 3.5 for the left side of the Goldin's graph) We no longer fill the missing values (see below), so we first only count them and look at where they are. -->
 There are no redundancies here. Next, we count the missing values in the GDP data and look at where they are.
 
 ```{r}
@@ -720,7 +717,6 @@ df_wb_countries |>
   arrange(desc(missing))
 ```
 
-<!-- CHANGE ( all new text) explaining why we drop only the missing country-years instead of whole countries (lecture 8: trade-off between data loss and bias; lecture 9: missing values are not MCAR). -->
 The missing values are spread over many countries: some territories have no GDP data at all, many series start only after 1960 (sometimes because the country did not exist yet, sometimes because they did not report it), and some end before 2025. They are therefore not missing completely at random (MCAR).
 
 We could fill them by interpolation, extrapolation or forward/backward filling (`fill()`), but these methods assume that GDP per capita stays constant or follows a constant trend over many years, which is hard to justify. We therefore decided to drop observations with missing GDP data (complete case analysis), but keep all other rows of these countries. Dropping whole countries instead would lose much more data and bias the sample towards countries with a complete GDP series since 1960, which tend to be wealthier and more developed countries. We report the number of dropped observations below and keep this limitation in mind in our conclusions.
@@ -736,7 +732,6 @@ sum(is.na(df_wb_clean$NY.GDP.PCAP.KD))
 nrow(df_wb_countries) - nrow(df_wb_clean)
 ```
 
-<!-- CHANGE: new text. The country names are made consistent with the ILO names before the merge (lecture 8, cleaning checklist: consistent values) -->
 There are no more missing values. Before keeping only the relevant columns, we make all the country names consistent with the ILO data: the two organisations spell some countries differently (e.g. "United States" at the World Bank and "United States of America" at the ILO). Otherwise, these countries would be dropped later when we keep only the countries that appear in both datasets.
 
 ```{r}
@@ -786,7 +781,6 @@ df_wb_clean
 
 The GDP per capita dataset (constant 2015 US dollars) is now ready for analysis and stored in the object df_wb_clean. It contains the minimal relevant data, including GDP per capita in logs (log_gdp).
 
-<!-- CHANGE (old line 653): removed the sentence saying we would keep only ILO observations from 1960 on (this was never done and the merge in 3.3 drops them anyways) also I'm pretty sure 1960 is only relevant for the LOG capital -->
 As hinted in the exercise, we are later required to merge the datasets `df_ilo_clean` and `df_wb_clean`. Therefore it may be practical to only keep the countries that are in both datasets and to check that the datasets contain identical countries. If not, those outliers will also be filtered out.
 
 First we identify countries that do not match.
@@ -819,7 +813,6 @@ And finally we verify that the countries are identical.
 setequal(df_ilo_clean$ref_area.label, df_wb_clean$country)
 ```
 
-<!-- CHANGE (new) : The guidelines ask us to "summarize your variables of interest" in the cleaning part. -->
 To finish, we summarize our variables of interest.
 
 ```{r}
@@ -903,7 +896,7 @@ summary(df_merge)
 
 **4.** The inner join does limit our observations to country-years for which both variables exist:
 
-- The merge drops all the country-years with an ILO survey but with no GDP data collected by the World Bank: 
+The merge drops all the country-years with an ILO survey but with no GDP data collected by the World Bank: 
 
 ```{r}
 # Countries with ILO observations but no GDP data, which are dropped by the inner join
@@ -914,13 +907,13 @@ ilo_lost
 So `r nrow(ilo_lost)` ILO observations are dropped due to a lack of GDP data, which represents `r round(nrow(ilo_lost) / nrow(ilo_merge) * 100, 1)`% of the initial ILO cleaned data.
 Additionally, `r sum(ilo_lost$year < 1960)` of these dropped observations are from before 1960, when the World Bank had not started collecting data yet.
 
-- The inner join also only keeps country-years with both a participation rate and GDP data, but these dropped observations are not random. From 1960 onwards, they come mostly from small territories and from Eastern European countries before 1990 (e.g. Poland and Romania), whose GDP data only start after the end of their centrally planned economies. These countries are therefore under-represented in the years before their GDP data start, which could lead to selection bias. As only a small share of the observations is dropped, we expect the effect to be limited.
+The inner join also only keeps country-years with both a participation rate and GDP data, but these dropped observations are not random. From 1960 onwards, they come mostly from small territories and from Eastern European countries before 1990 (e.g. Poland and Romania), whose GDP data only start after the end of their centrally planned economies. These countries are therefore under-represented in the years before their GDP data start, which could lead to selection bias. As only a small share of the observations is dropped, we expect the effect to be limited.
 
 **5.** The merged data contain `r n_missing` explicit missing values (NA) and `r n_duplicates` duplicate country-years. Both cleaned datasets had no missing values before being merged, and an inner join only keeps rows that match. For this reason we believe no further cleaning is needed. The merged data still have implicit missing values, as a country-year without an ILO survey is simply not a row. These values are not missing completely at random (MCAR), as ILO surveys are rarer in the early decades and in countries which run fewer statistical surveys, which are often poorer countries. We do not impute them, since participation rates for years without a survey cannot be reconstructed reliably; we only report them and keep them in mind during our analysis.
 
 ## Explore and visualize the data
 
-For female labour force participation, we use the merged data
+For female labor force participation, we use the merged data
 `df_merge`. For GDP per capita, we use the cleaned World Bank data
 `df_wb_clean`: it has a value for every year, whereas the merged data
 only keep the years with an ILO survey. Since the survey years are
@@ -942,13 +935,13 @@ project_style <- list(
     panel.grid.minor = element_blank(),
     panel.grid.major.x = element_blank(),
     plot.title = element_text(face = "bold"),
-    plot.subtitle = element_text(size = 10, color = "grey30"),
+    plot.subtitle = element_text(size = 10, color = "grey55"),
     legend.position = "none"
   )
 )
 ```
 
-### Trends in female labour force participation
+### Trends in female labor force participation
 
 ```{r}
 # Median participation rate per country and decade
@@ -1021,7 +1014,7 @@ flfp_trend |>
     inherit.aes = FALSE,
     vjust = 2,
     size = 3,
-    color = "grey40"
+    color = "grey55"
   ) +
   scale_x_continuous(
     breaks = seq(1960, 2020, by = 10),
@@ -1031,11 +1024,11 @@ flfp_trend |>
     limits = c(0, 100),
     labels = scales::label_percent(scale = 1)
   ) +
-  scale_color_manual(values = c("grey20", "firebrick")) +
+  scale_color_manual(values = c("grey20", "#e05a5a")) +
   labs(
     x = NULL,
     y = NULL,
-    title = "Female labour force participation rose in the typical country",
+    title = "Female labor force participation rose in the typical country",
     subtitle = "Participation rate of women aged 45-54, median across countries per decade.\nGrey numbers: countries in the data",
     caption = "Source: ILOSTAT and World Bank (merged data)"
   ) +
@@ -1053,7 +1046,7 @@ points. We should be careful, for three reasons:
   `r flfp_first$countries` in the `r flfp_first$decade`s to
   `r max(flfp_all$countries)` in the
   `r flfp_all$decade[which.max(flfp_all$countries)]`s, and the early
-  decades mostly cover countries with labour force surveys. Part of
+  decades mostly cover countries with labor force surveys. Part of
   the trend can therefore come from
   countries entering the data. Among the `r length(countries_fixed)`
   countries observed in every decade since the 1990s, the median still
@@ -1062,7 +1055,7 @@ points. We should be careful, for three reasons:
   only a composition effect.
 - The median describes a typical country, not the world's women: each
   country counts the same, whatever the size of its population.
-- The rates come from different sources (labour force surveys,
+- The rates come from different sources (labor force surveys,
   censuses, other surveys), which can differ in how they measure work.
 
 ```{r}
@@ -1118,13 +1111,13 @@ flfp_groups |>
   geom_line(
     data = flfp_groups_decade,
     aes(x = mid_year, y = median_flfp),
-    color = "firebrick",
+    color = "#e05a5a",
     linewidth = 1
   ) +
   geom_point(
     data = flfp_groups_decade,
     aes(x = mid_year, y = median_flfp),
-    color = "firebrick"
+    color = "#e05a5a"
   ) +
   facet_wrap(~ income_group) +
   scale_y_continuous(
@@ -1225,7 +1218,7 @@ gdp_trend |>
   ) +
   scale_y_log10(labels = scales::label_dollar(accuracy = 1, big.mark = "'")) +
   scale_x_continuous(breaks = seq(1960, 2020, by = 10)) +
-  scale_color_manual(values = c("grey20", "firebrick")) +
+  scale_color_manual(values = c("grey20", "#e05a5a")) +
   labs(
     x = NULL,
     y = NULL,
@@ -1319,7 +1312,7 @@ gdp_rich_poor |>
   ) +
   scale_y_log10(labels = scales::label_dollar(accuracy = 1, big.mark = "'")) +
   scale_x_continuous(breaks = seq(1970, 2020, by = 10)) +
-  scale_color_manual(values = c(rich = "grey20", poor = "firebrick")) +
+  scale_color_manual(values = c(rich = "grey20", poor = "#e05a5a")) +
   labs(
     x = NULL,
     y = NULL,
@@ -1351,60 +1344,41 @@ exceptions: `r fastest_poor$country`'s GDP per capita was multiplied by
 
 ### Theoretical considerations
 
-**1.** Goldin's graph is a cross-section of countries around 1980. It
-plots the participation rate of women aged 45–59 against the log of GDP
-per capita in 1985, with a fitted U-shaped curve. Participation is high in the
-poorest countries (around 0.9 in Tanzania and Mozambique). The fitted
-curve reaches its minimum (about 0.33) in middle-income countries,
-where some rates are very low (e.g. Algeria, Guatemala), and rises
-again in rich countries (e.g. Sweden, USA). We therefore expect a
-negative correlation at low income levels and a positive one at high
-income levels: a U-shape, not a linear relation. Goldin explains it as
-follows. In poor countries, women work on family farms. With
-industrialisation, work moves to factories, where married women face a
-social stigma, and higher incomes of husbands allow them to stay at
-home. With more education and white-collar jobs, women return to the
-labour market. The points are widely scattered around the curve, and
-some countries are excluded (centrally planned countries, Middle East).
+**1** Goldin's graph shows the correlation between the participation rate of women aged 45–59 around 1980 and the log of GDP in 1985, as a cross-section of countries with a quadratic regression line that forms a U. The curve starts at almost 0.8 in the poorest countries, drops to about 0.33 in middle-income countries and rises again to about 0.55 in high-income countries.
+It is important to note that the graph shows a correlation across countries at one point in time: it does not show that each country follows this U as it gets richer, nor that income causes participation to change. Countries are also scattered all around the curve in Goldin's graph, for example, Algeria (DZA) is far below it and Thailand (THA) far above. It is important to build our expectations with that in mind. Additionally, some countries are explicitly excluded (centrally planned countries, Middle East), which could have had an impact on the results.
 
-**2.** Yes. Between 1990 and 2020, education and service jobs expanded
-in most countries, and women aged 45–54 in 2020 belong to generations
-with much higher education. We therefore expect higher participation at
-all income levels, especially in middle- and high-income countries,
-which would make the U flatter, with a bottom that is less deep and
-shifted to the right. The countries in the data also change (e.g. former
-centrally planned countries, excluded by Goldin, have high participation).
+**2** Yes. Between 1990 and 2020, education and service jobs expanded in most countries, and the stigma against married women working has declined in many countries. We therefore expect higher participation at all income levels, especially in middle- and high-income countries, which would make the U flatter, with a bottom that is higher than in Goldin's graph. It is also important to note that the data of more countries will be used to build this graph, like the data from centrally planned and Middle Eastern countries, which were excluded in Goldin's graph, so the set of countries changes too.
 
-**3.** Today, we expect Switzerland to be higher than Italy and at least
-as high as Germany, France and Austria: it is richer, its unemployment
-is low and part-time work is very common, and part-time workers count as
-participating in the labour force. In the past, we would expect it to be
-lower than France, because of a traditional family model (women's right
-to vote only in 1971), joint taxation of married couples and expensive
-childcare.
+**3** Today, we would expect Switzerland's female labor force participation to be higher than Italy's and France's, because Switzerland is richer and its low unemployment makes it easier for women to find a job. Germany and Austria are harder to predict, but we would still expect Switzerland to be slightly higher, as its high cost of living may make two incomes necessary for more households. Additionally, part-time work, which is counted as participating in the labor force, is very common among Swiss women.
+
 
 ### Reproducing Goldin's graph
 
-Goldin's graph is a cross-section: one point per country. We reproduce it with our data: each country is one point, the average of its observations in the 2010s (2010–2019). We decided to use the whole decade because the ILO surveys are not run every year in every country, so a single year would leave out many countries. This allows us to get observations for 185 countries.
+**1.** Goldin's graph is a cross-section: one point per country. We reproduce it with our data:
+We decided to use each country's average participation and the log of its average GDP in the 2010s decade (2010-2019) to create a single point per country. We decided to do this because the ILO surveys are not run every year in every country and the World Bank data also have gaps, so picking a single year would leave out many countries. This method allows us to get observations for 185 countries, which had at least one participation percentage and log of GDP observation over the decade.
 
+In order to reproduce Goldin's graph, we first need to find each country's average over the decade:
 ```{r}
-# One point per country: its average over the 2010s
-# (df_explore and its decade variable come from 3.4)
 df_goldin <- df_explore |>
   filter(decade == 2010) |>
   summarise(flfp = mean(flfp),
             gdp_capita = mean(gdp_capita),
             .by = country) |>
   mutate(log_gdp = log(gdp_capita))
+df_goldin
+```
 
-# Country codes (e.g. CHE): df_ilo and its labelled version (3.2) have the same rows
+We also need to give each country its country code (e.g. CHE), in order to be able to label them on the graph:
+```{r}
 country_codes <- df_ilo |>
-  mutate(country = df_ilo_labeled_full$ref_area.label) |>
-  select(country, code = ref_area) |>
+  mutate(code = ref_area) |>
+  label_ilostat() |>
+  select(country = ref_area.label, code) |>
   distinct()
+```
 
-# Countries we label: the five lowest and highest participation rates, the five
-# poorest and richest countries, Switzerland, its neighbours and the USA
+Labelling every country on the graph would make it messy, so we only labelled the most extreme countries: the five lowest and highest participation rates and the five poorest and richest countries, as well as a few reference points: Switzerland, its neighbors and the USA:
+```{r}
 df_labels <- bind_rows(
   slice_min(df_goldin, flfp, n = 5),
   slice_max(df_goldin, flfp, n = 5),
@@ -1417,67 +1391,72 @@ df_labels <- bind_rows(
   left_join(country_codes, by = "country")
 ```
 
+With that done, we can now reproduce Goldin's graph:
 ```{r}
-# Scatter plot and regression line, like Goldin's graph
 p_goldin <- df_goldin |>
   ggplot(aes(x = log_gdp, y = flfp / 100)) +
-  geom_point(color = "grey40") +
-  geom_smooth(method = "lm", formula = y ~ x + I(x^2), se = FALSE, color = "firebrick")
-
-# Country codes, the full 0-1 scale, Goldin's axis titles and our style
+  geom_point(color = "grey55") +
+  geom_smooth(method = "lm", formula = y ~ x + I(x^2), se = FALSE, color = "#e05a5a")
 p_goldin <- p_goldin +
-  geom_text(data = df_labels, aes(label = code), vjust = -0.8, size = 3, color = "grey40") +
+  geom_text(data = df_labels, aes(label = code), hjust = 1.2, size = 3, color = "grey55") +
   coord_cartesian(ylim = c(0, 1)) +
   scale_x_continuous(breaks = seq(5.5, 12.5, by = 1)) +
   scale_y_continuous(breaks = seq(0, 1, by = 0.1)) +
   labs(
     x = "Log GDP/capita (2010s)",
-    y = "Labour Force Rate, Women 45-54yrs (2010s)",
-    title = "Female labour force participation and GDP per capita in the 2010s",
+    y = "Labor Force Rate, Women 45-54yrs (2010s)",
+    caption = "The regression line is a quadratic in the log of GDP/capita.\nGDP/capita in constant 2015 US$. Source: ILOSTAT and World Bank (merged data)",
+    title = "Female labor force participation and GDP per capita in the 2010s",
     subtitle = paste0("One point per country (average over 2010-2019), ",
                       nrow(df_goldin), " countries"),
-    caption = "The regression line is a quadratic in the log of GDP/capita, as in Goldin (1995).\nGDP/capita in constant 2015 US$. Source: ILOSTAT and World Bank (merged data)"
   ) +
   project_style
 p_goldin
 ```
 
-**1.** The graph shows `r nrow(df_goldin)` countries. Participation is high in the poorest countries, lower in middle-income countries and high again in the richest ones, so the regression line has a U-shape, as in Goldin's graph. The points are very scattered around the line, though. The lowest rate is in `r slice_min(df_goldin, flfp)$country` (`r round(min(df_goldin$flfp))`%) and the highest in `r slice_max(df_goldin, flfp)$country` (`r round(max(df_goldin$flfp))`%). Among middle-income countries, participation ranges from below 20% to almost 90%, so income alone does not explain participation.
+The graph shows `r nrow(df_goldin)` countries. Participation is high in the poorest countries, lower in middle-income countries and high again in the richest ones, so the regression line has a U-shape, as in Goldin's graph. The points are very scattered around the line, though. The lowest rate is in `r slice_min(df_goldin, flfp)$country` (`r round(min(df_goldin$flfp))`%) and the highest in `r slice_max(df_goldin, flfp)$country` (`r round(max(df_goldin$flfp))`%). Among middle-income countries, participation ranges from below 20% to over 90%, so income alone does not explain participation.
 
 **2.** Our data differ from Goldin's in several ways:
 
-- **Period:** she uses participation around 1980 and GDP in 1985; we use averages over 2010–2019 for both variables. 
-- **Age group:** women aged 45–59 for her, 45–54 for us.
-- **GDP:** she uses 1985 dollars adjusted for price levels (purchasing power); we use constant 2015 US dollars at market exchange rates, which make poor countries look poorer. The positions on the x-axis can therefore not be compared exactly.
-- **Countries:** she leaves out centrally planned economies and the Middle East. We exclude no region on purpose, but a country needs both an ILO survey and GDP data to be in our sample (see 3.3).
+- **Period:** she used participation around 1980 and GDP in 1985. We use the average over 2010–2019 for participation and also for GDP (adjusted for 2015 inflation in order to stay consistent with our values). 
+- **Age group:** she used women aged 45–59. We use women aged 45–54.
+- **GDP:** she used 1985 dollars adjusted for price levels (purchasing power). We use constant 2015 US dollars at market exchange rates, which make poor countries look poorer. The positions on the x-axis can therefore not be compared exactly.
+- **Countries:** she explicitly left out centrally planned economies, the Middle East and 20 more countries for which the labor force data was unreliable (large differences depending on the source). We exclude no region on purpose, which allows us to have more data presented in our graph. A country does, however, need both an ILO survey and GDP data to be in our sample.
 
-Despite these differences, our data still show a U-shaped relationship between GDP per capita and female labour force participation across countries. But the U is much flatter and higher than Goldin's: its bottom is at about 0.6 instead of 0.33, and the richest countries reach about 0.8 to 0.9 instead of 0.55, while the poorest countries are at a similar level (about 0.7 to 0.8). As expected in 3.5.1, participation rose mainly in middle- and high-income countries. The graph shows a correlation between countries at one point in time, not that each country follows a U as it develops, which we look at below.
+Even with these differences, our data still show a U-shaped relationship between GDP per capita and female labor force participation across countries. But the U is much flatter and higher than Goldin's. This is mainly due to rising participation in middle- and high-income countries. The graph shows a correlation between countries at one point in time, not that each country follows a U as it develops, which we look at below. Finally, it is important to note that the regression line only shows the correlation between female labor force participation and GDP per capita, not causation, which we can see very well on the graph with, for example, the difference in participation between Belarus (BLR), around 93% participation, and Iran (IRN), around 15% participation, although both have a log GDP per capita of about 8.5.
 
+**3.** We use the log of GDP because GDP per capita is very unequal across countries. Without the log, the relationship is hard to see:
 ```{r}
-# The same graph with GDP per capita in US$ instead of logs
 df_goldin |>
   ggplot(aes(x = gdp_capita, y = flfp / 100)) +
-  geom_point(color = "grey40") +
-  geom_text(data = df_labels, aes(label = code), vjust = -0.8, size = 3, color = "grey40") +
+  geom_point(color = "grey55") +
+  geom_smooth(method = "lm", formula = y ~ log(x) + I(log(x)^2),
+              se = FALSE, color = "#e05a5a") +
+  geom_text(data = filter(df_labels, gdp_capita > 20000), aes(label = code),
+            hjust = 1.2, size = 3, color = "grey55") +
+  geom_text(data = bind_rows(slice_max(df_labels, flfp, n = 2),
+                             slice_min(df_labels, flfp, n = 2)),
+            aes(label = code), hjust = 1.2, size = 3, color = "grey55")+ 
   coord_cartesian(ylim = c(0, 1)) +
   scale_x_continuous(labels = scales::dollar) +
   scale_y_continuous(breaks = seq(0, 1, by = 0.1)) +
-  labs(x = "GDP/capita (2010s, constant 2015 US$)",
-       y = "Labour Force Rate, Women 45-54yrs (2010s)",
+  labs(x = "GDP/capita (2010s, constant 2015 US$): poorer on the left, richer on the right",
+       y = "Labor Force Rate, Women 45-54yrs (2010s)",
+       caption = "The regression line is a quadratic in the log of GDP/capita.\nSource: ILOSTAT and World Bank (merged data)",
        title = "Without the log, most countries are squeezed on the left",
-       subtitle = "Same data and labelled countries as the graph above") +
+       subtitle = paste0("Half of the ", nrow(df_goldin),
+                         " countries have a GDP per capita below ",
+                         scales::dollar(median(df_goldin$gdp_capita), accuracy = 1, big.mark = "'"))) +
   project_style
 ```
 
-**3.** GDP per capita is very unequal across countries: in our graph, the richest country (`r slice_max(df_goldin, gdp_capita)$country`) is `r round(max(df_goldin$gdp_capita) / min(df_goldin$gdp_capita))` times richer than the poorest (`r slice_min(df_goldin, gdp_capita)$country`). In US dollars, most poor and middle-income countries are squeezed together on the left and a few rich countries spread out on the right (graph above). The log spreads the countries out, and equal distances on the log scale are equal percentage differences: going from 1,000 to 2,000 dollars is as big a step as going from 20,000 to 40,000. Goldin also uses the log, so our graph stays comparable to hers.
+As we can see, the U-shape is still technically present at the start of the regression line, but as a whole it now looks more like a swoosh than Goldin's original regression line. This is because, in US dollars, most poor and middle-income countries are squeezed together on the left. The log spreads the countries out as equal distances on the log scale are equal percentage differences, as going from 2'000 to 4'000 is as big a jump as going from 20'000 to 40'000.
 
 #### Change over time
 
-We use the decades suggested in the guidelines: the 1970s, 1990s, 2010s and 2020s (2020–2025). Each country is one point per decade, the average of its observations in that decade. To see whether the countries in the data change, we draw the graph for all countries and for the countries observed in all four decades. The 2010s panel with all countries is our graph above.
-
+We now focus on how this U-shape evolves over time. To do so, we decided to represent each of the following decades: 1970s, 1990s, 2010s and 2020s (2020–2025). We once again used each country's average participation and log of GDP in the decade to create a single point per decade for each country. The 2010s panel can be further inspected in our graph above.
 ```{r}
-# One point per country and decade: average of its observations
-# (computed as for the graph above)
+# One point per country per decade
 df_decades <- df_explore |>
   filter(decade %in% c(1970, 1990, 2010, 2020)) |>
   summarise(flfp = mean(flfp),
@@ -1485,143 +1464,187 @@ df_decades <- df_explore |>
             .by = c(country, decade)) |>
   mutate(log_gdp = log(gdp_capita),
          decade_label = paste0(decade, "s"))
+```
 
-# Both samples in one data frame for the plot: all countries, and only the
-# countries observed in all four decades (one row per decade, so n() == 4)
+We also isolate the countries for which we have data for the 1970s and then follow these countries over the other three decades, to see if the change observed in the regression line is due to new countries being added to the data pool:
+```{r}
+countries_70s <- df_decades |>
+  filter(decade == 1970)
+
 df_decades_plot <- bind_rows(
   df_decades |>
     mutate(sample = "All countries"),
   df_decades |>
-    group_by(country) |>
-    filter(n() == 4) |>
-    ungroup() |>
-    mutate(sample = "Same countries in all decades")
+    filter(country %in% countries_70s$country) |>
+    mutate(sample = "Countries observed in the 1970s")
 )
 
 # Number of countries per decade
 decade_counts <- count(df_decades, decade)
 ```
 
+With all of this information in mind we can build the graph:
 ```{r, fig.height = 6}
-# Step 1: one scatter plot with a regression line per sample and decade
 p_decades <- df_decades_plot |>
   ggplot(aes(x = log_gdp, y = flfp / 100)) +
-  geom_point(color = "grey40", size = 1) +
-  geom_smooth(method = "lm", formula = y ~ x + I(x^2), se = FALSE, color = "firebrick") +
+  geom_point(color = "grey55", size = 1) +
+  geom_smooth(method = "lm", formula = y ~ x + I(x^2), se = FALSE, color = "#e05a5a") +
   facet_grid(sample ~ decade_label)
 
-# Step 2: full 0-1 scale, Goldin's axis titles and our style
 p_decades <- p_decades +
-  coord_cartesian(ylim = c(0, 1)) +
+  coord_cartesian(xlim = c(5.5, 12.5), ylim = c(0, 1)) +
+  scale_x_continuous(breaks = seq(6, 12, by = 2)) +
   scale_y_continuous(breaks = seq(0, 1, by = 0.2)) +
   labs(
     x = "Log GDP/capita",
-    y = "Labour Force Rate, Women 45-54yrs",
+    y = "Labor Force Rate, Women 45-54yrs",
     title = "Goldin's graph over time",
-    subtitle = "One point per country and decade (average)",
+    subtitle = "Upper level: one point per country and decade.\nLower level: only the countries observed in the 1970s",
     caption = "The regression line is a quadratic in the log of GDP/capita.\nSource: ILOSTAT and World Bank (merged data)"
   ) +
-  project_style
+  project_style +
+  theme(panel.spacing.y = unit(1.5, "lines"),
+        panel.spacing.x = unit(1, "lines"))
 p_decades
 ```
 
-The countries in the data change a lot: `r decade_counts$n[1]` countries in the 1970s, `r decade_counts$n[2]` in the 1990s, `r decade_counts$n[3]` in the 2010s and `r decade_counts$n[4]` in the 2020s. Still, the U is already visible in the 1970s, and among the countries observed in all four decades, it is there in every decade. So the U did not appear after 1970 because the countries in the data changed. What changed is its level: the whole U moved up. Its bottom rose from about 0.3 in the 1970s to about 0.6 in the 2010s and 2020s, the richest countries rose the most and the poorest the least. As expected in 3.5.1, participation rose mainly in middle- and high-income countries, so the bottom of the U is less deep today.
+No, the extra countries added after the 1970s do not create the U-shape: it is there from the start. The countries in the data do change a lot: `r decade_counts$n[1]` countries in the 1970s, `r decade_counts$n[2]` in the 1990s, `r decade_counts$n[3]` in the 2010s and `r decade_counts$n[4]` in the 2020s. On both levels of the graph, the regression line rises with every decade, and the U-shape is most pronounced in the 1990s before it flattens, especially on the upper level. The added countries do change the regression line quite a bit, but not by curving it. It is actually the opposite: the new countries make the line curve less, as we can see from the difference in steepness between the upper and the lower level. This difference grows over time: the 1970s panels are identical, but in the 2010s and 2020s the regression lines on the lower level are much steeper.
 
-#### Female labour force participation in Switzerland
+#### Female labor force participation in Switzerland
 
-We now focus on the female labour force participation in switzerland and a few of its neighbours in order
-
+We now focus on the female labor force participation in Switzerland over time. 
+First, we isolate the country's data:
 ```{r}
-# Switzerland and its neighbours
-neighbours <- c("Switzerland", "Germany", "France", "Italy")
-
-# Participation over time: all years of the cleaned ILO data (3.3)
 df_ch <- ilo_merge |>
-  filter(country %in% neighbours)
+  filter(country == "Switzerland")
 
-# First and last observation of each country
-ch_first <- df_ch |>
-  slice_min(year, n = 1, by = country)
-ch_last <- df_ch |>
-  slice_max(year, n = 1, by = country)
-ch_first
-ch_last
-ch_start <- filter(ch_first, country == "Switzerland")
-ch_end <- filter(ch_last, country == "Switzerland")
-it_start <- filter(ch_first, country == "Italy")
-it_end <- filter(ch_last, country == "Italy")
+ch_start <- slice_min(df_ch, year, n = 1)
+ch_end <- slice_max(df_ch, year, n = 1)
+```
 
-# The same color for each country in both graphs
-country_colors <- c(Switzerland = "firebrick", France = "steelblue",
-                    Germany = "goldenrod", Italy = "forestgreen")
+Then we build a graph to represent these data:
+```{r}
+p_ch <- df_ch |>
+  ggplot(aes(x = year, y = flfp / 100)) +
+  geom_line(linewidth = 1, color = "#DA291C") +
+  geom_point(alpha = 0.15, color = "#DA291C")
+p_ch <- p_ch +
+  coord_cartesian(ylim = c(0, 1)) +
+  scale_y_continuous(breaks = seq(0, 1, by = 0.1)) +
+  labs(
+    x = "Year",
+    y = "Labor Force Rate, Women 45-54yrs",
+    title = paste0("Female labor force participation in Switzerland, ",
+                   min(df_ch$year), "-", max(df_ch$year)),
+    caption = "Source: ILOSTAT"
+  ) +
+  project_style
+p_ch
+```
 
-# Step 1: one line per country
+This graph shows us that Switzerland has been on a steady climb but it is difficult to get a good perspective on its growth without any points of comparison. To remedy that we add the female labor force participation in its neighboring countries, as well as the average participation of all countries in our merged data, in order to see how Switzerland compares:
+```{r}
+# Switzerland and its neighbors
+neighbors <- c("Switzerland", "Germany", "France", "Italy", "Austria")
+
+df_ch <- ilo_merge |>
+  filter(country %in% neighbors)
+```
+
+As mentioned above we also add the average of all the countries in our merged data:
+```{r}
+avg_decade <- df_explore |>
+  summarise(flfp = mean(flfp), .by = c(country, decade)) |>
+  summarise(flfp = mean(flfp), .by = decade) |>
+  mutate(year = if_else(decade == 2020, 2022.5, decade + 5),
+         country = "All countries (average)")
+```
+
+We also give each country a color based on its flag:
+```{r}
+country_colors <- c(Switzerland = "#DA291C", France = "#0055A4",
+                    Germany = "#FFCC00", Italy = "#008C45", Austria = "#EF8A9A",
+                    "All countries (average)" = "grey")
+```
+
+And finally, we can build our graph:
+```{r}
 p_ch <- df_ch |>
   ggplot(aes(x = year, y = flfp / 100, color = country)) +
   geom_line(linewidth = 1) +
-  geom_point()
+  geom_point(alpha = 0.15) +
+  geom_line(data = avg_decade, linewidth = 1, linetype = "dashed") +
+  geom_point(data = avg_decade, alpha = 0.15)
 
-# Step 2: colors, full 0-1 scale, titles, our style and a legend
 p_ch <- p_ch +
   scale_color_manual(values = country_colors) +
   coord_cartesian(ylim = c(0, 1)) +
   scale_y_continuous(breaks = seq(0, 1, by = 0.1)) +
   labs(
-    x = NULL,
-    y = "Labour Force Rate, Women 45-54yrs",
+    x = "Year",
+    y = "Labor Force Rate, Women 45-54yrs",
     color = NULL,
-    title = "Female labour force participation in Switzerland and its neighbours",
-    caption = "Source: ILOSTAT"
+    title = "Female labor force participation in Switzerland and its neighbors",
+    caption = "Dashed: average of all countries in our merged data, per decade.\nSource: ILOSTAT and World Bank"
   ) +
   project_style +
-  theme(legend.position = "bottom")
+  theme(legend.position = "right")
 p_ch
 ```
 
-<!-- CHECK after rendering: the ranking and the "catching up" must match the graph. -->
-**1.** Participation rose strongly in all four countries. In Switzerland, it went from `r round(ch_start$flfp)`% in `r ch_start$year` to `r round(ch_end$flfp)`% in `r ch_end$year`. Switzerland started below France but caught up, and today it is at about the same level as France and Germany, as we expected in 3.5.1. Italy has always been the lowest: it rose from `r round(it_start$flfp)`% in `r it_start$year` to `r round(it_end$flfp)`% in `r it_end$year`, but is still clearly behind. Jumps in a line should be read with care: the ILO combines different sources (censuses, labour force surveys), so a jump can come from a change of source rather than a change in behaviour. Participation also counts part-time work, which is very common among Swiss women.
+**1.** As we can see, participation rose strongly in all five countries. This comparison allows us to truly see Switzerland's growth, as it went from `r round(ch_start$flfp)`% in `r ch_start$year` to `r round(ch_end$flfp)`% in `r ch_end$year`. The country started quite far below Austria and France but ended up overtaking them with its growth (though Austria did eventually catch up again). Today, Austria, Germany, France and Switzerland are almost equal at around 86% to 89%. This puts them all well above the total merged average of all countries, which stands around 68%. Italy has always been the lowest throughout the decades: it only just passed our merged country average around 2019. Our expectations were only partly right: Switzerland is clearly above Italy, but today it is at about the same level as France, Germany and Austria rather than above them.
 
+This is all well and good but something is still missing in order to be able to truly compare these countries: how much this participation correlates with their GDP per capita.
+
+To find this, we first select the GDP and participation data of these five countries (we won't be using the merged average for this part) and find the first and last year of data for each of them:
 ```{r}
-# GDP and participation of the four countries over time (merged data)
 df_ch_gdp <- df_merge |>
-  filter(country %in% neighbours)
+  filter(country %in% neighbors)
 
-# First and last year of each country, to show the direction of time
-ch_gdp_first <- df_ch_gdp |> slice_min(year, n = 1, by = country)
-ch_gdp_last <- df_ch_gdp |> slice_max(year, n = 1, by = country)
+# First and last year of each country in the merged data
+ch_years <- df_ch_gdp |>
+  summarise(first_year = min(year),
+            last_year = max(year),
+            .by = country) |>
+  arrange(first_year)
+ch_years
+```
 
-# Step 1: one panel per country, one point per year, with its own regression line
+Then we build our graph:
+```{r}
 p_ch_gdp <- df_ch_gdp |>
-  ggplot(aes(x = log_gdp, y = flfp / 100)) +
-  geom_point(aes(color = country)) +
-  geom_smooth(aes(color = country), method = "lm", formula = y ~ x + I(x^2), se = FALSE) +
-  geom_text(data = ch_gdp_first, aes(label = year), vjust = 1.8, size = 3) +
-  geom_text(data = ch_gdp_last, aes(label = year), vjust = -1, size = 3) +
-  facet_wrap(~ country)
+  ggplot(aes(x = log_gdp, y = flfp / 100, color = country)) +
+  geom_point(alpha = 0.15) +
+  geom_smooth(method = "lm", formula = y ~ x + I(x^2), se = FALSE)
 
-# Step 2: colors, the same scales as Goldin's graph above, titles and our style
 p_ch_gdp <- p_ch_gdp +
   scale_color_manual(values = country_colors) +
-  coord_cartesian(xlim = c(5.5, 12.5), ylim = c(0, 1)) +
-  scale_x_continuous(breaks = seq(5.5, 12.5, by = 2)) +
-  scale_y_continuous(breaks = seq(0, 1, by = 0.2)) +
+  coord_cartesian(xlim = c(7.5, 12.5), ylim = c(0, 1)) +
+  scale_x_continuous(breaks = seq(7.5, 12.5, by = 1)) +
+  scale_y_continuous(breaks = seq(0, 1, by = 0.1)) +
   labs(
     x = "Log GDP/capita",
-    y = "Labour Force Rate, Women 45-54yrs",
-    title = "Switzerland and its neighbours over time",
-    subtitle = "One point per year, first and last year labelled, same scales as our graph of all countries",
-    caption = "The regression line is a quadratic in the log of GDP/capita.\nSource: ILOSTAT and World Bank (merged data)"
+    y = "Labor Force Rate, Women 45-54yrs",
+    color = NULL,
+    title = "Switzerland and its neighbors over time",
+    subtitle = "One point per year",
+    caption = "The regression lines are quadratics in the log of GDP/capita.\nFirst and last year of each country: see the table above.\nSource: ILOSTAT and World Bank (merged data)"
   ) +
-  project_style
+  project_style +
+  theme(legend.position = "right")
 p_ch_gdp
 ```
 
-**2.** No. In all four countries, participation rose as GDP per capita grew, so the correlation is positive. Italy's line bends slightly at the start, but only because of its first two observations, so it is not a U. These countries were already rich when our data begin (Switzerland's lowest GDP per capita in our data is `r scales::dollar(min(df_ch_gdp$gdp_capita[df_ch_gdp$country == "Switzerland"]), accuracy = 1, big.mark = "'")`), so all their points lie on the right side of the graph: this is only the rising, right-hand side of a U. The falling side, when women left family farms as these countries industrialised, happened in the 19th and early 20th century, long before our data start. Their lines are also much steeper than the regression line in our graph of all countries. However, our analysis cannot establish whether other factors, such as education, service jobs, social norms and family policy, explain this difference. Our data are consistent with the rising part of a U, but they cannot show that these countries followed the whole U: that would need data from the time when they were still poor.
+**2.** No, no U-shape is observable in Switzerland's and its neighbors' data. When looking at the graph we see Switzerland, which stands on the utmost right part of the graph due to its historically really high GDP per capita, and its regression line goes straight up, almost like a linear function. Germany and France also show a constant progression. Italy and Austria have very similar regression lines: both start with a small dip that then turns into a rise, but neither truly represents a U-shape.
+
+It is important to remember that the data we have from these countries date from when they were already rich, after they had experienced the majority of their growth and evolution as a society. So our graph could simply represent the right part of Goldin's graph, i.e. after the drop has already happened, when participation is growing again. Looking at the start of Italy's, Austria's and, to a lesser degree, France's regression lines, it isn't impossible to imagine that a U-shape might appear if we had data that spanned far enough back, but this is just speculation. Our data are consistent with the rising part of a U, but they cannot show that these countries followed the whole U: that would need data from the time when they were still poor.
 
 ## Wrap up
 
+### Our data story
+
 ### Further steps
 
-1. Within-country analysis (country fixed effects): a U across countries does not show that each country followed one.
-2. Robustness: GDP in purchasing power parity, and only labour force surveys.
-3. Add sector employment shares (structural change, as in Gaddis and Klasen 2014) and female education to test Goldin's mechanisms.
+1. Weight countries by population, or split large countries into regions: currently San Marino counts for as much as the USA.
+2. Use GDP in purchasing power parity and add women's median wages, to see whether wages follow participation or income.
+3. Split participation into women employment and unemployment.
